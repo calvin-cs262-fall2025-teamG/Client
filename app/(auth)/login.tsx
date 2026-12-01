@@ -14,11 +14,9 @@ import {
 import { useAuth } from "../../context/AuthContext";
 import { Ionicons } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
+import { isValidEmail, MIN_PASSWORD_LENGTH } from "../../utils/validation";
 
 const logo = require("../../assets/images/logo.png");
-
-// Deliberately loose: something@something.something. The server does the real check.
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export default function LoginScreen() {
   const router = useRouter();
@@ -46,8 +44,14 @@ export default function LoginScreen() {
       return;
     }
 
-    if (mode === "signup" && !EMAIL_PATTERN.test(email.trim())) {
+    if (mode === "signup" && !isValidEmail(email)) {
       setError("Enter a valid email");
+      return;
+    }
+
+    // Signup only: existing accounts may have older, shorter passwords.
+    if (mode === "signup" && password.length < MIN_PASSWORD_LENGTH) {
+      setError(`Password must be at least ${MIN_PASSWORD_LENGTH} characters`);
       return;
     }
 
@@ -213,7 +217,18 @@ export default function LoginScreen() {
 
           {isLogin && (
             <View style={styles.helperRow}>
-              <Text style={styles.helperLink}>Forgot password?</Text>
+              <TouchableOpacity
+                onPress={() =>
+                  router.push({
+                    pathname: "/(auth)/forgot-password",
+                    params: email.trim() ? { email: email.trim() } : {},
+                  })
+                }
+                accessibilityRole="button"
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              >
+                <Text style={styles.helperLink}>Forgot password?</Text>
+              </TouchableOpacity>
             </View>
           )}
 

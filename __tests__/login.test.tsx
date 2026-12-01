@@ -84,6 +84,31 @@ describe("switching between Log in and Sign up", () => {
     expect(screen.getByText("Forgot password?")).toBeTruthy();
   });
 
+  it("opens Forgot password with the email already typed", async () => {
+    mockTab = "login";
+    await render(<LoginScreen />);
+    await fireEvent.changeText(emailInput(), " bryn@calvin.edu ");
+
+    await fireEvent.press(screen.getByRole("button", { name: "Forgot password?" }));
+
+    expect(mockRouter.push).toHaveBeenCalledWith({
+      pathname: "/(auth)/forgot-password",
+      params: { email: "bryn@calvin.edu" },
+    });
+  });
+
+  it("opens Forgot password without an email when none is typed", async () => {
+    mockTab = "login";
+    await render(<LoginScreen />);
+
+    await fireEvent.press(screen.getByRole("button", { name: "Forgot password?" }));
+
+    expect(mockRouter.push).toHaveBeenCalledWith({
+      pathname: "/(auth)/forgot-password",
+      params: {},
+    });
+  });
+
   it("switches modes with the toggle", async () => {
     await render(<LoginScreen />);
 
@@ -140,6 +165,44 @@ describe("validation", () => {
 
     expect(mockSignup).not.toHaveBeenCalled();
     expect(screen.getByText(/valid email/i)).toBeTruthy();
+  });
+
+  it("rejects a password shorter than 8 characters and does not sign up", async () => {
+    await render(<LoginScreen />);
+
+    await fillSignup("Bryn", "new@calvin.edu", "short12");
+    await fireEvent.press(submit("Sign up"));
+
+    expect(mockSignup).not.toHaveBeenCalled();
+    expect(screen.getByText("Password must be at least 8 characters")).toBeTruthy();
+  });
+
+  it("accepts a password of exactly 8 characters", async () => {
+    await render(<LoginScreen />);
+
+    await fillSignup("Bryn", "new@calvin.edu", "12345678");
+    await fireEvent.press(submit("Sign up"));
+
+    await waitFor(() =>
+      expect(mockSignup).toHaveBeenCalledWith({
+        email: "new@calvin.edu",
+        password: "12345678",
+        displayName: "Bryn",
+      })
+    );
+  });
+
+  it("does not apply the length rule when logging in", async () => {
+    mockTab = "login";
+    await render(<LoginScreen />);
+
+    await fillLogin("bryn@calvin.edu", "short");
+    await fireEvent.press(submit("Log in"));
+
+    await waitFor(() =>
+      expect(mockLogin).toHaveBeenCalledWith({ email: "bryn@calvin.edu", password: "short" })
+    );
+    expect(screen.queryByText(/at least 8 characters/)).toBeNull();
   });
 });
 

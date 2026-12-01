@@ -21,6 +21,11 @@ export const supabase = createClient<Database>(
       autoRefreshToken: true,
       persistSession: true,
       detectSessionInUrl: false,
+      // Email links (signup confirmation, password reset) come back with a
+      // ?code= that app/auth/callback.tsx and app/auth/reset-password.tsx
+      // exchange for a session. The link must be opened on the device that
+      // asked for it, since that device holds the PKCE code verifier.
+      flowType: "pkce",
     },
   }
 );

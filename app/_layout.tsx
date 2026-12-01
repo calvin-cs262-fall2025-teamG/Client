@@ -17,6 +17,11 @@ export default function RootLayout() {
             <Stack.Screen name="edit-item" options={{ headerShown: false }} />
             <Stack.Screen name="edit-profile" options={{ headerShown: false }} />
             <Stack.Screen name="create-community" options={{ headerShown: false }} />
+            {/* No back gesture: the new password should be set before leaving. */}
+            <Stack.Screen
+              name="auth/reset-password"
+              options={{ headerShown: false, gestureEnabled: false }}
+            />
             <Stack.Screen name="item/[id]" options={{ headerShown: false }} />
             <Stack.Screen name="chat-thread" options={{ headerShown: false }} />
             <Stack.Screen name="requests" options={{ headerShown: false }} />
