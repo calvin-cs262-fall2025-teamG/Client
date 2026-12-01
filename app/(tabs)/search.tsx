@@ -26,6 +26,7 @@ import {
   type Item,
 } from "../../services/supabase_service";
 import { Ionicons } from "@expo/vector-icons";
+import { useRouter } from "expo-router";
 import { useAuth } from "../../context/AuthContext";
 import { useDatabase } from "../../context/DatabaseContext";
 import {
@@ -128,6 +129,7 @@ function JoinButton({ community, requested, joining, onPress }: JoinProps) {
 type NewItems = { items: Item[]; sourcesById: Record<string, string[]> };
 
 export default function DiscoverScreen() {
+  const router = useRouter();
   const { myCommunities, requestToJoin } = useDatabase();
   const { user } = useAuth();
   const myId = user?.id;
@@ -418,19 +420,42 @@ export default function DiscoverScreen() {
     </>
   );
 
+  const startCommunityLine = (
+    <View style={styles.startRow}>
+      <Text style={styles.startText}>Don&apos;t see yours? </Text>
+      <TouchableOpacity
+        onPress={() => router.push("/create-community")}
+        accessibilityRole="link"
+      >
+        <Text style={styles.startLink}>Start a community</Text>
+      </TouchableOpacity>
+    </View>
+  );
+
   const renderDefault = () => (
     <>
       {/* COMMUNITIES TO JOIN */}
-      {joinableCommunities.length > 0 && (
+      {joinableCommunities.length > 0 ? (
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
             <Text style={styles.sectionTitle}>Communities to join</Text>
-            <TouchableOpacity
-              onPress={() => setShowAllCommunities(true)}
-              accessibilityRole="button"
-            >
-              <Text style={styles.seeAll}>See all</Text>
-            </TouchableOpacity>
+            <View style={styles.sectionActions}>
+              <TouchableOpacity
+                style={styles.newButton}
+                onPress={() => router.push("/create-community")}
+                accessibilityRole="button"
+                accessibilityLabel="New community"
+              >
+                <Ionicons name="add" size={14} color="#f97316" />
+                <Text style={styles.newButtonText}>New</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => setShowAllCommunities(true)}
+                accessibilityRole="button"
+              >
+                <Text style={styles.seeAll}>See all</Text>
+              </TouchableOpacity>
+            </View>
           </View>
           <ScrollView
             horizontal
@@ -455,7 +480,11 @@ export default function DiscoverScreen() {
               </View>
             ))}
           </ScrollView>
+          {startCommunityLine}
         </View>
+      ) : (
+        // Nothing to join: keep a way to start one where the section would be.
+        <View style={styles.section}>{startCommunityLine}</View>
       )}
 
       {/* BROWSE BY CATEGORY */}
@@ -860,6 +889,42 @@ const styles = StyleSheet.create({
     color: "#3b1b0d",
   },
   seeAll: {
+    fontSize: 14,
+    fontWeight: "600",
+    color: "#f97316",
+  },
+  sectionActions: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+  },
+  newButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 2,
+    paddingVertical: 4,
+    paddingHorizontal: 10,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: "#f97316",
+  },
+  newButtonText: {
+    fontSize: 13,
+    fontWeight: "600",
+    color: "#f97316",
+  },
+  startRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    marginHorizontal: 16,
+    marginTop: 10,
+  },
+  startText: {
+    fontSize: 14,
+    color: "#6b7280",
+  },
+  startLink: {
     fontSize: 14,
     fontWeight: "600",
     color: "#f97316",

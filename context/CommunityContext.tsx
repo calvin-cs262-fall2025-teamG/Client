@@ -5,12 +5,13 @@ import {
   community_members,
   type Community,
   type CreateCommunityRequest,
+  type ImageInput,
 } from "../services/supabase_service";
 import { unwrap, useUserScopedLoad, type LoadState, type Take } from "./contextUtils";
 
 export type CommunityValue = LoadState & {
   myCommunities: Community[];
-  createCommunity: (data: CreateCommunityRequest) => Promise<Community>;
+  createCommunity: (data: CreateCommunityRequest, image?: ImageInput) => Promise<Community>;
   requestToJoin: (communityId: string) => Promise<void>;
   requestToJoinMany: (communityIds: string[]) => Promise<void>;
   leaveCommunity: (communityId: string) => Promise<void>;
@@ -37,8 +38,10 @@ export function CommunityProvider({ children }: { children: React.ReactNode }) {
     "Could not load your communities"
   );
 
-  const createCommunity = useCallback(async (data: CreateCommunityRequest) => {
-    const created = unwrap(await communities.create(data));
+  const createCommunity = useCallback(async (data: CreateCommunityRequest, image?: ImageInput) => {
+    const created = unwrap(
+      await (image ? communities.create(data, image) : communities.create(data))
+    );
     setMyCommunities((prev) => [...prev, created]);
     return created;
   }, []);
