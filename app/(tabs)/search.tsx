@@ -2,6 +2,7 @@ import React, {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ComponentProps,
 } from "react";
@@ -25,6 +26,7 @@ import {
   type Item,
 } from "../../services/supabase_service";
 import { Ionicons } from "@expo/vector-icons";
+import { useAuth } from "../../context/AuthContext";
 import { useDatabase } from "../../context/DatabaseContext";
 import {
   ALL_COMMUNITIES,
@@ -122,8 +124,13 @@ function JoinButton({ community, requested, joining, onPress }: JoinProps) {
   );
 }
 
+// The newest items, and for each one the communities it was found in.
+type NewItems = { items: Item[]; sourcesById: Record<string, string[]> };
+
 export default function DiscoverScreen() {
   const { myCommunities, requestToJoin } = useDatabase();
+  const { user } = useAuth();
+  const myId = user?.id;
 
   const [searchQuery, setSearchQuery] = useState("");
   const [category, setCategory] = useState<ItemCategory | null>(null);
@@ -147,6 +154,10 @@ export default function DiscoverScreen() {
   // so "Requested" only lasts while this screen is mounted.
   const [requested, setRequested] = useState<Set<string>>(new Set());
   const [joining, setJoining] = useState<string | null>(null);
+
+  const [newItems, setNewItems] = useState<NewItems>({ items: [], sourcesById: {} });
+  // Only the latest load may update newItems, so a slow older one can't overwrite it.
+  const newItemsLoadId = useRef(0);
 
   const loadItems = useCallback(async () => {
     try {
@@ -172,6 +183,39 @@ export default function DiscoverScreen() {
     }
   }, []);
 
+  // "New in your communities": every community's items, combined. A community
+  // whose items fail to load is left out and the rest are still shown.
+  const loadNewItems = useCallback(async () => {
+    const loadId = ++newItemsLoadId.current;
+    const perCommunity = await Promise.all(
+      myCommunities.map(async (c): Promise<{ communityId: string; items: Item[] }> => {
+        try {
+          const { data, error } = await itemsApi.getByCommunity(c.id);
+          if (error) throw error;
+          return { communityId: c.id, items: data ?? [] };
+        } catch (e) {
+          console.error(`Failed to load items for community ${c.id}:`, e);
+          return { communityId: c.id, items: [] };
+        }
+      }),
+    );
+    if (loadId !== newItemsLoadId.current) return;
+
+    const byId = new Map<string, Item>();
+    const sourcesById: Record<string, string[]> = {};
+    for (const { communityId, items: communityItems } of perCommunity) {
+      for (const it of communityItems) {
+        if (it.owner_id === myId) continue;
+        if (!byId.has(it.id)) byId.set(it.id, it);
+        (sourcesById[it.id] ??= []).push(communityId);
+      }
+    }
+    const newest = [...byId.values()]
+      .sort((a, b) => parseTimestamp(b.created_at) - parseTimestamp(a.created_at))
+      .slice(0, NEW_ITEMS_LIMIT);
+    setNewItems({ items: newest, sourcesById });
+  }, [myCommunities, myId]);
+
   useEffect(() => {
     const timeoutId = setTimeout(() => {
       void loadItems();
@@ -181,17 +225,29 @@ export default function DiscoverScreen() {
     return () => clearTimeout(timeoutId);
   }, [loadItems, loadCommunities]);
 
-  // "New in your communities" needs every item's communities, so they are
-  // always looked up here.
+  useEffect(() => {
+    const timeoutId = setTimeout(() => {
+      void loadNewItems();
+    }, 0);
+
+    return () => clearTimeout(timeoutId);
+  }, [loadNewItems]);
+
+  const query = searchQuery.trim().toLowerCase();
+  const showingResults = query !== "" || category !== null;
+
+  // Only the search results (their community filter and labels) need each
+  // item's communities, so they aren't looked up on the default screen.
+  const needsItemCommunities = showingResults || activeCommunity !== ALL_COMMUNITIES;
   const {
     communityIdsByItem,
     loading: communitiesLoading,
     refresh: refreshCommunities,
-  } = useItemCommunities(items.map((it) => it.id));
+  } = useItemCommunities(needsItemCommunities ? items.map((it) => it.id) : []);
 
   const onRefresh = async () => {
     setRefreshing(true);
-    await Promise.all([loadItems(), loadCommunities(), refreshCommunities()]);
+    await Promise.all([loadItems(), loadCommunities(), refreshCommunities(), loadNewItems()]);
     setRefreshing(false);
   };
 
@@ -224,22 +280,6 @@ export default function DiscoverScreen() {
     return allCommunities.filter((c) => !mine.has(c.id));
   }, [allCommunities, myCommunities]);
 
-  // Items whose communities haven't loaded stay out until they do.
-  const newItems = useMemo(
-    () =>
-      items
-        .filter((it) =>
-          (communityIdsByItem[it.id] ?? []).some((id) => communityNames[id] !== undefined),
-        )
-        .sort(
-          (a, b) => parseTimestamp(b.created_at) - parseTimestamp(a.created_at),
-        )
-        .slice(0, NEW_ITEMS_LIMIT),
-    [items, communityIdsByItem, communityNames],
-  );
-
-  const query = searchQuery.trim().toLowerCase();
-  const showingResults = query !== "" || category !== null;
 
   const matchingItems = useMemo(
     () =>
@@ -306,6 +346,20 @@ export default function DiscoverScreen() {
   const showLabels = activeCommunity === ALL_COMMUNITIES && myCommunities.length >= 2;
   const labelFor = (it: Item) =>
     showLabels ? communityLabel(communityIdsByItem[it.id], communityNames) : undefined;
+  // New items are labelled with the communities they were loaded from.
+  const newItemLabel = (it: Item) =>
+    showLabels ? communityLabel(newItems.sourcesById[it.id], communityNames) : undefined;
+  // Empty result tabs are hidden. Items isn't hidden while it is still loading.
+  const itemsPending =
+    loading || (activeCommunity !== ALL_COMMUNITIES && communitiesLoading);
+  const tabHidden: Record<ResultTab, boolean> = {
+    All: false,
+    Items: !itemsPending && matchingItems.length === 0,
+    Communities: matchingCommunities.length === 0,
+  };
+  // If the selected tab is hidden, go back to All (React re-renders straight away).
+  if (tabHidden[resultTab]) setResultTab("All");
+
   // A single community hides items until their communities load, so show a
   // spinner instead of "No items found" while they do.
   const itemsLoading =
@@ -429,14 +483,14 @@ export default function DiscoverScreen() {
       </View>
 
       {/* NEW IN YOUR COMMUNITIES */}
-      {newItems.length > 0 && (
+      {newItems.items.length > 0 && (
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
             <Text style={styles.sectionTitle}>New in your communities</Text>
           </View>
           <View style={styles.rows}>
-            {newItems.map((it) => (
-              <ItemRow key={it.id} item={it} communityName={labelFor(it)} />
+            {newItems.items.map((it) => (
+              <ItemRow key={it.id} item={it} communityName={newItemLabel(it)} />
             ))}
           </View>
         </View>
@@ -522,11 +576,13 @@ export default function DiscoverScreen() {
     );
   };
 
-  const resultTabs: { tab: ResultTab; label: string }[] = [
-    { tab: "All", label: "All" },
-    { tab: "Items", label: `Items (${matchingItems.length})` },
-    { tab: "Communities", label: `Communities (${matchingCommunities.length})` },
-  ];
+  const resultTabs = (
+    [
+      { tab: "All", label: "All" },
+      { tab: "Items", label: `Items (${matchingItems.length})` },
+      { tab: "Communities", label: `Communities (${matchingCommunities.length})` },
+    ] satisfies { tab: ResultTab; label: string }[]
+  ).filter(({ tab }) => !tabHidden[tab]);
 
   const renderResults = () => (
     <>
@@ -625,6 +681,7 @@ export default function DiscoverScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <ScrollView
+        testID="discover-scroll"
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         refreshControl={
