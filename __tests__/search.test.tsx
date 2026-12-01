@@ -17,7 +17,7 @@ jest.mock("expo-router", () => ({
 
 // A factory mock keeps the real supabase client (which needs .env) from loading.
 jest.mock("../services/supabase_service", () => ({
-  items: { getAll: jest.fn(), getCommunityIds: jest.fn() },
+  items: { getAll: jest.fn(), getCommunityIds: jest.fn(), getByCommunity: jest.fn() },
   communities: { getAll: jest.fn() },
 }));
 
@@ -44,12 +44,19 @@ const mocked = (fn: unknown) => fn as jest.Mock;
 // Day n of October 2026, in the format PostgREST returns.
 const day = (n: number) => `2026-10-${String(n).padStart(2, "0")}T12:00:00.123456+00:00`;
 
-const item = (id: string, name: string, category: string, status: string, created = 1) => ({
+const item = (
+  id: string,
+  name: string,
+  category: string,
+  status: string,
+  created = 1,
+  owner_id = "someone"
+) => ({
   id,
   name,
   category,
   status,
-  owner_id: "someone",
+  owner_id,
   description: null,
   image_path: null,
   return_date: null,
@@ -76,6 +83,11 @@ const ITEMS = [
 
 // What items.getCommunityIds returns for each item.
 let communityIds: Record<string, string[]> = {};
+
+// What items.getByCommunity returns: the items whose communityIds include it.
+let communityItems: ReturnType<typeof item>[] = [];
+const itemsInCommunity = (communityId: string) =>
+  communityItems.filter((it) => communityIds[it.id]?.includes(communityId));
 
 const COMMUNITIES = [
   community("c1", "Maple Street", "Our block"),
@@ -127,6 +139,8 @@ beforeEach(() => {
     i9: ["c1"],
   };
   mocked(api.items.getCommunityIds).mockImplementation((id: string) => ok(communityIds[id] ?? []));
+  communityItems = ITEMS;
+  mocked(api.items.getByCommunity).mockImplementation((id: string) => ok(itemsInCommunity(id)));
   clearItemCommunities();
 });
 
@@ -143,6 +157,17 @@ describe("Discover default screen", () => {
     expect(await screen.findByText("Communities to join")).toBeTruthy();
     expect(screen.getByText("Browse by category")).toBeTruthy();
     expect(await screen.findByText("New in your communities")).toBeTruthy();
+  });
+
+  it("looks up item communities only once search results are showing", async () => {
+    await renderDiscover();
+    await screen.findByText("New in your communities");
+
+    expect(api.items.getCommunityIds).not.toHaveBeenCalled();
+
+    await search("r");
+
+    await waitFor(() => expect(api.items.getCommunityIds).toHaveBeenCalledTimes(ITEMS.length));
   });
 
   it("has no Items | Communities toggle or Filters button", async () => {
@@ -289,25 +314,52 @@ describe("Browse by category", () => {
 });
 
 describe("New in your communities", () => {
-  it("shows the 5 newest items from the user's communities, newest first", async () => {
-    mocked(api.items.getAll).mockImplementation(() =>
-      ok([
-        ...ITEMS,
-        item("i5", "Ladder", "Tools", "available", 5),
-        item("i6", "Wok", "Kitchen", "available", 6),
-        item("i7", "Elsewhere", "Other", "available", 9),
-      ])
-    );
+  const newNames = () =>
+    screen
+      .getAllByText(/^(Wok|Ladder|Kettle|Hammer|Tent|Drill|Elsewhere|Mine)$/)
+      .map((n) => n.props.children);
+
+  it("loads each of the user's communities with items.getByCommunity", async () => {
     await renderDiscover();
     await screen.findByText("New in your communities");
 
-    await waitFor(() =>
-      expect(
-        screen
-          .getAllByText(/^(Wok|Ladder|Kettle|Hammer|Tent|Drill|Elsewhere)$/)
-          .map((n) => n.props.children)
-      ).toEqual(["Wok", "Ladder", "Kettle", "Hammer", "Tent"])
-    );
+    expect(api.items.getByCommunity).toHaveBeenCalledTimes(2);
+    expect(api.items.getByCommunity).toHaveBeenCalledWith("c1");
+    expect(api.items.getByCommunity).toHaveBeenCalledWith("c2");
+  });
+
+  it("shows the 5 newest items from the user's communities, newest first", async () => {
+    communityItems = [
+      ...ITEMS,
+      item("i5", "Ladder", "Tools", "available", 5),
+      item("i6", "Wok", "Kitchen", "available", 6),
+      item("i7", "Elsewhere", "Other", "available", 9),
+    ];
+    await renderDiscover();
+    await screen.findByText("New in your communities");
+
+    await waitFor(() => expect(newNames()).toEqual(["Wok", "Ladder", "Kettle", "Hammer", "Tent"]));
+  });
+
+  it("combines two communities and shows an item in both only once, labelled +1", async () => {
+    // Kettle is in both of the user's communities.
+    communityIds = { ...communityIds, i4: ["c2", "c1"] };
+    await renderDiscover();
+    await screen.findByText("New in your communities");
+
+    await waitFor(() => expect(newNames()).toEqual(["Kettle", "Hammer", "Tent", "Drill"]));
+    expect(screen.getAllByText("Kettle")).toHaveLength(1);
+    // Labelled with the communities it came from, in the user's community order.
+    expect(screen.getByText("Maple Street +1")).toBeTruthy();
+    expect(screen.getAllByText("Maple Street")).toHaveLength(2); // Hammer, Drill: c1 only
+  });
+
+  it("leaves out the user's own items", async () => {
+    communityItems = [...ITEMS, item("i9", "Mine", "Tools", "available", 9, "me")];
+    await renderDiscover();
+    await screen.findByText("New in your communities");
+
+    await waitFor(() => expect(newNames()).toEqual(["Kettle", "Hammer", "Tent", "Drill"]));
   });
 
   it("shows the community name on each row and opens the item when tapped", async () => {
@@ -327,29 +379,37 @@ describe("New in your communities", () => {
     expect(await screen.findByLabelText("Bookmark Kettle")).toBeTruthy();
   });
 
-  it("labels an item in several of the user's communities with +N", async () => {
-    communityIds = { ...communityIds, i4: ["c2", "c9", "c1"] };
-    await renderDiscover();
-
-    expect(await screen.findByText("Oak Hall +1")).toBeTruthy();
-  });
-
-  it("leaves out items until their communities load", async () => {
-    mocked(api.items.getCommunityIds).mockReturnValue(new Promise(() => {}));
+  it("is hidden until the communities' items load", async () => {
+    mocked(api.items.getByCommunity).mockReturnValue(new Promise(() => {}));
     await renderDiscover();
 
     expect(screen.queryByText("New in your communities")).toBeNull();
     expect(screen.queryByText("Kettle")).toBeNull();
   });
 
-  it("leaves out an item whose lookup failed and still shows the rest", async () => {
-    mocked(api.items.getCommunityIds).mockImplementation((id: string) =>
-      id === "i4" ? Promise.resolve({ data: null, error: { message: "boom" } }) : ok(communityIds[id])
+  it("leaves out a community whose items fail to load and still shows the rest", async () => {
+    mocked(api.items.getByCommunity).mockImplementation((id: string) =>
+      id === "c2" ? Promise.resolve({ data: null, error: { message: "boom" } }) : ok(itemsInCommunity(id))
     );
     await renderDiscover();
+    await screen.findByText("New in your communities");
 
-    expect(await screen.findByText("Tent")).toBeTruthy();
-    expect(screen.queryByText("Kettle")).toBeNull();
+    await waitFor(() => expect(newNames()).toEqual(["Hammer", "Drill"]));
+  });
+
+  it("reloads on pull-to-refresh", async () => {
+    await renderDiscover();
+    await screen.findByText("New in your communities");
+    await waitFor(() => expect(newNames()).toEqual(["Kettle", "Hammer", "Tent", "Drill"]));
+
+    communityItems = [...ITEMS, item("i5", "Ladder", "Tools", "available", 5)];
+    const scroll = screen.getByTestId("discover-scroll");
+    await act(() => scroll.props.refreshControl.props.onRefresh());
+
+    await waitFor(() =>
+      expect(newNames()).toEqual(["Ladder", "Kettle", "Hammer", "Tent", "Drill"])
+    );
+    expect(api.items.getByCommunity).toHaveBeenCalledTimes(4);
   });
 });
 
@@ -493,13 +553,36 @@ describe("Grouped results", () => {
     expect(tab("Communities (2)")).toBeTruthy();
   });
 
-  it("updates the counts as the search changes", async () => {
+  it("updates the counts as the search changes and hides Items at 0", async () => {
     await renderDiscover();
 
     await search("pine");
 
-    expect(tab("Items (0)")).toBeTruthy();
+    expect(screen.queryByRole("tab", { name: /^Items/ })).toBeNull();
     expect(tab("Communities (1)")).toBeTruthy();
+  });
+
+  it("hides the Communities tab when no communities match", async () => {
+    await renderDiscover();
+
+    await search("drill");
+
+    expect(tab("All")).toBeTruthy();
+    expect(tab("Items (1)")).toBeTruthy();
+    expect(screen.queryByRole("tab", { name: /^Communities/ })).toBeNull();
+  });
+
+  it("goes back to All when the selected tab is hidden", async () => {
+    await renderDiscover();
+    await search("r");
+    await fireEvent.press(tab("Communities (2)"));
+    expect(tab("Communities (2)").props.accessibilityState).toEqual({ selected: true });
+
+    await search("drill");
+
+    expect(screen.queryByRole("tab", { name: /^Communities/ })).toBeNull();
+    expect(tab("All").props.accessibilityState).toEqual({ selected: true });
+    expect(screen.getByText("Drill")).toBeTruthy();
   });
 
   it("groups items with status tags and communities with Request buttons on All", async () => {
@@ -573,7 +656,7 @@ describe("Grouped results", () => {
     await fireEvent.press(screen.getByRole("button", { name: "Browse Tools" }));
 
     expect(tab("Items (2)")).toBeTruthy();
-    expect(tab("Communities (0)")).toBeTruthy();
+    expect(screen.queryByRole("tab", { name: /^Communities/ })).toBeNull();
     expect(screen.getByRole("button", { name: "Filters" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Clear Tools filter" })).toBeTruthy();
   });
