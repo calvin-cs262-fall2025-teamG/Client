@@ -14,6 +14,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import type { TextInputInstance } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useAuth } from "../../context/AuthContext";
 import { useBookmarks } from "../../context/BookmarksContext";
@@ -50,7 +51,7 @@ export default function Index() {
   const { byId } = useBookmarks();
   const bookmarkCount = Object.keys(byId).length;
 
-  const searchInputRef = useRef<TextInput | null>(null);
+  const searchInputRef = useRef<TextInputInstance | null>(null);
 
   // The saved or picked community. It is checked against myCommunities on
   // every render, so a community the user has left shows as "All".
