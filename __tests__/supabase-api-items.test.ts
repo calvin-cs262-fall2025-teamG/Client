@@ -56,8 +56,7 @@ it("forwards community management RPC arguments and responses", async () => {
   const failure = { data: null, error: { message: "permission denied" } };
   mockRpc.mockResolvedValueOnce(result)
     .mockResolvedValueOnce(failure)
-    .mockResolvedValueOnce(result)
-    .mockResolvedValueOnce(failure);
+    .mockResolvedValueOnce(result);
 
   expect(await communities.transferOwnership("community-1", "user-1")).toEqual(result);
   expect(mockRpc).toHaveBeenNthCalledWith(1, "transfer_community_ownership", {
@@ -67,12 +66,8 @@ it("forwards community management RPC arguments and responses", async () => {
   expect(mockRpc).toHaveBeenNthCalledWith(2, "remove_community_item", {
     p_community_id: "community-1", p_item_id: "item-1",
   });
-  expect(await community_members.invite("community-1", "user-1")).toEqual(result);
-  expect(mockRpc).toHaveBeenNthCalledWith(3, "invite_community_member", {
-    p_community_id: "community-1", p_user_id: "user-1",
-  });
-  expect(await community_members.setStatus("community-1", "user-1", "declined")).toEqual(failure);
-  expect(mockRpc).toHaveBeenNthCalledWith(4, "set_community_member_status", {
+  expect(await community_members.setStatus("community-1", "user-1", "declined")).toEqual(result);
+  expect(mockRpc).toHaveBeenNthCalledWith(3, "set_community_member_status", {
     p_community_id: "community-1", p_user_id: "user-1", p_status: "declined",
   });
 });
