@@ -12,6 +12,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import type { ScrollViewInstance } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { goBack } from "../utils/navigation";
@@ -85,7 +86,7 @@ export default function ChatThread() {
     refresh: refreshBorrowing,
   } = useBorrowing();
   const { myItems } = useItems();
-  const scrollViewRef = useRef<ScrollView>(null);
+  const scrollViewRef = useRef<ScrollViewInstance | null>(null);
   // Attach the item to the first message sent from this screen only
   const pendingItemIdRef = useRef(itemId || undefined);
 

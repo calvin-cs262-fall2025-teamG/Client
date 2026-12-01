@@ -4,6 +4,8 @@ import type { ComponentProps } from "react";
 import type { ColorValue } from "react-native";
 import { BookmarksProvider } from "../../context/BookmarksContext";
 
+const TAB_TINT = "#3b1b0d";
+
 type IoniconName = ComponentProps<typeof Ionicons>["name"];
 
 export default function TabLayout() {
@@ -12,7 +14,14 @@ export default function TabLayout() {
     active: IoniconName,
     inactive: IoniconName,
     color: ColorValue,
-  ) => <Ionicons name={focused ? active : inactive} size={24} color={color} />;
+  ) => (
+    <Ionicons
+      name={focused ? active : inactive}
+      size={24}
+      // The tab bar always passes a string; the fallback only satisfies the wider ColorValue type.
+      color={typeof color === "string" ? color : TAB_TINT}
+    />
+  );
 
   return (
     <BookmarksProvider>
@@ -22,8 +31,8 @@ export default function TabLayout() {
           headerTintColor: "#3b1b0d",
           headerBackButtonDisplayMode: "minimal",
           headerTitleStyle: { fontWeight: "bold", fontSize: 22 },
-          tabBarActiveTintColor: "#3b1b0d",
-          tabBarInactiveTintColor: "#3b1b0d",
+          tabBarActiveTintColor: TAB_TINT,
+          tabBarInactiveTintColor: TAB_TINT,
           tabBarStyle: { backgroundColor: "white" },
         }}
       >

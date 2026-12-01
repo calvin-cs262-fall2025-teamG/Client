@@ -132,9 +132,7 @@ describe("validation", () => {
     expect(mockSignup).not.toHaveBeenCalled();
   });
 
-  // BUG: there is no email format check. "not-an-email" is sent straight to
-  // signup, and the user only finds out from whatever the server says.
-  it.skip("shows a message for an invalid email and does not sign up", async () => {
+  it("shows a message for an invalid email and does not sign up", async () => {
     await render(<LoginScreen />);
 
     await fillSignup("Bryn", "not-an-email");
@@ -208,11 +206,9 @@ describe("logging in", () => {
     expect(mockRouter.replace).not.toHaveBeenCalled();
   });
 
-  // BUG: Supabase reports an unverified account as "Email not confirmed"
-  // (code "email_not_confirmed"). login.tsx only looks for "not verified",
-  // "verification" or "verify" in the message, so the real error is shown as
-  // text instead of sending the user to Verify Email.
-  it.skip("goes to Verify Email for Supabase's real unverified-email error", async () => {
+  // Supabase reports an unverified account as "Email not confirmed" with
+  // code "email_not_confirmed", which matches none of the message checks.
+  it("goes to Verify Email for Supabase's real unverified-email error", async () => {
     mockLogin.mockRejectedValue(
       Object.assign(new Error("Email not confirmed"), { code: "email_not_confirmed" })
     );

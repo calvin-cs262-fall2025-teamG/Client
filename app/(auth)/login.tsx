@@ -17,6 +17,9 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 
 const logo = require("../../assets/images/logo.png");
 
+// Deliberately loose: something@something.something. The server does the real check.
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 export default function LoginScreen() {
   const router = useRouter();
   const { tab } = useLocalSearchParams<{ tab?: string }>();
@@ -43,6 +46,11 @@ export default function LoginScreen() {
       return;
     }
 
+    if (mode === "signup" && !EMAIL_PATTERN.test(email.trim())) {
+      setError("Enter a valid email");
+      return;
+    }
+
     try {
       setLoading(true);
 
@@ -61,8 +69,11 @@ export default function LoginScreen() {
         } catch (err: any) {
           console.error("Login error:", err);
 
+          // Supabase reports an unconfirmed account with this code; the
+          // message check is a fallback for errors without one.
           const errorMessage = err?.message || "";
           if (
+            err?.code === "email_not_confirmed" ||
             errorMessage.includes("not verified") ||
             errorMessage.includes("verification") ||
             errorMessage.includes("verify")
