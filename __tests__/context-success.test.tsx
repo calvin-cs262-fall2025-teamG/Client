@@ -160,6 +160,21 @@ describe("useCommunities", () => {
 
     expect(created).toEqual({ id: "c2", name: "Oak Hall" });
     expect(result.current.community.myCommunities.map((c) => c.id)).toEqual(["c1", "c2"]);
+    // Without a photo, no image argument is passed.
+    expect(mocked(api.communities.create).mock.calls[0]).toEqual([{ name: "Oak Hall" }]);
+  });
+
+  it("createCommunity passes a photo through to communities.create", async () => {
+    mocked(api.communities.create).mockImplementation(() => ok({ id: "c2", name: "Oak Hall" }));
+    const { result } = await renderLoaded();
+    const image = { data: new ArrayBuffer(4), ext: "png" };
+
+    await act(async () => {
+      await result.current.community.createCommunity({ name: "Oak Hall" }, image);
+    });
+
+    expect(api.communities.create).toHaveBeenCalledWith({ name: "Oak Hall" }, image);
+    expect(result.current.community.myCommunities.map((c) => c.id)).toEqual(["c1", "c2"]);
   });
 });
 

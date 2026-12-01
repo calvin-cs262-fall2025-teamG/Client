@@ -283,6 +283,39 @@ describe("Home header", () => {
     expect(screen.getByTestId("community-switcher-caret")).toBeTruthy();
   });
 
+  it("ends the dropdown with + Create community, which opens New community", async () => {
+    await renderHome();
+    await pickCommunity("Oak Hall");
+
+    await fireEvent.press(screen.getByLabelText("Choose community"));
+    await fireEvent.press(screen.getByRole("button", { name: "Create community" }));
+
+    expect(mockRouter.push).toHaveBeenCalledWith("/create-community");
+    // The dropdown closed and the picked community didn't change.
+    expect(screen.queryByRole("button", { name: "Maple Street" })).toBeNull();
+    expect(screen.getByText("YOUR COMMUNITY")).toBeTruthy();
+    expect(screen.getByText("Oak Hall")).toBeTruthy();
+    expect(await AsyncStorage.getItem("homeCommunityFilter:me")).toBe("c2");
+  });
+
+  it("shows + Create community after the user's communities", async () => {
+    await renderHome();
+
+    await fireEvent.press(screen.getByLabelText("Choose community"));
+
+    const dropdown = ["All communities", "Maple Street", "Oak Hall", "Create community"];
+    const options = screen
+      .getAllByRole("button")
+      .map((b) => b.props.accessibilityLabel)
+      .filter((label) => dropdown.includes(label));
+    expect(options).toEqual([
+      "All communities",
+      "Maple Street",
+      "Oak Hall",
+      "Create community",
+    ]);
+  });
+
   it("opens the community picker from the box", async () => {
     await renderHome();
 

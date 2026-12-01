@@ -320,6 +320,18 @@ export default function Index() {
                 </TouchableOpacity>
               );
             })}
+            {/* Leaves the picked community as it is. */}
+            <TouchableOpacity
+              style={[styles.pickerOption, styles.pickerCreate]}
+              onPress={() => {
+                setCommunityPickerOpen(false);
+                router.push("/create-community");
+              }}
+              accessibilityRole="button"
+              accessibilityLabel="Create community"
+            >
+              <Text style={styles.pickerCreateText}>+ Create community</Text>
+            </TouchableOpacity>
           </View>
         </Pressable>
       </Modal>
@@ -551,5 +563,14 @@ const styles = StyleSheet.create({
   pickerOptionTextSelected: {
     color: "#f97316",
     fontWeight: "600",
+  },
+  pickerCreate: {
+    borderTopWidth: 1,
+    borderTopColor: "#f3f4f6",
+  },
+  pickerCreateText: {
+    fontSize: 15,
+    fontWeight: "600",
+    color: "#f97316",
   },
 });

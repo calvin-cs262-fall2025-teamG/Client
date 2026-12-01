@@ -198,6 +198,35 @@ describe("Communities to join", () => {
     expect(screen.queryByText("See all")).toBeNull();
   });
 
+  it("opens New community from the + New button", async () => {
+    await renderDiscover();
+
+    await fireEvent.press(await screen.findByRole("button", { name: "New community" }));
+
+    expect(mockRouter.push).toHaveBeenCalledWith("/create-community");
+  });
+
+  it("opens New community from the Start a community link under the list", async () => {
+    await renderDiscover();
+    expect(await screen.findByText("Don't see yours?", { exact: false })).toBeTruthy();
+
+    await fireEvent.press(screen.getByRole("link", { name: "Start a community" }));
+
+    expect(mockRouter.push).toHaveBeenCalledWith("/create-community");
+  });
+
+  it("still offers Start a community when there is nothing to join", async () => {
+    mocked(api.communities.getAll).mockImplementation(() => ok(COMMUNITIES.slice(0, 2)));
+    await renderDiscover();
+
+    expect(screen.queryByText("Communities to join")).toBeNull();
+    expect(screen.getByText("Don't see yours?", { exact: false })).toBeTruthy();
+
+    await fireEvent.press(screen.getByRole("link", { name: "Start a community" }));
+
+    expect(mockRouter.push).toHaveBeenCalledWith("/create-community");
+  });
+
   it("is hidden when there are no communities", async () => {
     mocked(api.communities.getAll).mockImplementation(() => ok([]));
     await renderDiscover();

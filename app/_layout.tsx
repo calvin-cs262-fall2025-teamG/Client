@@ -16,6 +16,7 @@ export default function RootLayout() {
             <Stack.Screen name="bookmark" options={{ headerShown: false }} />
             <Stack.Screen name="edit-item" options={{ headerShown: false }} />
             <Stack.Screen name="edit-profile" options={{ headerShown: false }} />
+            <Stack.Screen name="create-community" options={{ headerShown: false }} />
             <Stack.Screen name="item/[id]" options={{ headerShown: false }} />
             <Stack.Screen name="chat-thread" options={{ headerShown: false }} />
             <Stack.Screen name="requests" options={{ headerShown: false }} />
